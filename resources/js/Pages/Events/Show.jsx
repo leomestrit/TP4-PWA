@@ -1,44 +1,46 @@
-// Importamos Head y Link desde Inertia para el título de página y la navegación sin recargar.
+// Importa Head, Link y usePage desde Inertia para navegación, título y datos de sesión
 import { Head, Link, usePage } from '@inertiajs/react';
-// Importamos el Header compartido para mantener la navegación y el estado de sesión.
+// Importa el componente Header compartido
 import Header from '@/Components/Header';
 
-// Definimos el componente Show recibiendo el evento desde EventController@show.
+// Define la página de detalle para un evento específico
 export default function Show({ event }) {
-    // Obtenemos el usuario autenticado desde las props compartidas si existe.
+    // Lee las props compartidas de Inertia para obtener auth
     const { auth } = usePage().props;
-    // Extraemos el objeto user o null.
+    // Extrae el usuario autenticado o null si es visitante
     const user = auth?.user ?? null;
+    // Ruta de respaldo si falla la carga de la imagen principal
+    const fallbackImage = '/storage/events/default.jpg';
 
-    // Formateamos el precio en pesos argentinos o "Entrada libre" si vale 0.
+    // Formatea el valor de entrada en pesos argentinos o indica entrada libre
     const formatPrice = (price, note) => {
-        // Convertimos el valor a número.
+        // Convierte el precio a número
         const numericPrice = Number(price ?? 0);
-        // Si es gratuito, devolvemos el texto correspondiente.
+        // Si es 0, retorna texto de entrada libre
         if (numericPrice === 0) {
             return note ? `Entrada libre (${note})` : 'Entrada libre';
         }
-        // Formateamos el importe con separadores de miles.
+        // Formatea el monto en formato argentino
         const formatted = `$${numericPrice.toLocaleString('es-AR')}`;
-        // Sumamos la nota aclaratoria si está presente.
+        // Agrega la nota si existe
         return note ? `${formatted} · ${note}` : formatted;
     };
 
-    // Retornamos el JSX de la página de detalle del evento.
+    // Retorna el JSX de la vista de detalle
     return (
-        // Contenedor principal a pantalla completa con fondo oscuro.
+        // Contenedor principal de la página
         <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-            {/* Título dinámico en la pestaña del navegador. */}
+            {/* Establece el título de la pestaña con el nombre del partido */}
             <Head title={`${event.title} - Ascenso Neuquino`} />
 
-            {/* Barra de navegación superior. */}
+            {/* Renderiza la barra superior */}
             <Header />
 
-            {/* Contenido principal centrado. */}
+            {/* Contenedor central del contenido */}
             <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                {/* Barra superior con enlace para volver al listado y acceso rápido a editar si corresponde. */}
+                {/* Fila superior con volver y acciones del usuario */}
                 <div className="flex items-center justify-between gap-4 mb-6">
-                    {/* Enlace para regresar a la cartelera principal. */}
+                    {/* Link para volver a la cartelera */}
                     <Link
                         href="/"
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-sm font-medium text-slate-200 transition"
@@ -46,10 +48,10 @@ export default function Show({ event }) {
                         ← Volver a partidos
                     </Link>
 
-                    {/* Si hay sesión iniciada, mostramos un acceso directo al panel o edición. */}
+                    {/* Muestra acciones adicionales si hay usuario logueado */}
                     {user && (
                         <div className="flex items-center gap-2">
-                            {/* Si el usuario logueado es el creador del evento, mostramos botón Editar. */}
+                            {/* Muestra botón Editar solo si el usuario es el autor del evento */}
                             {event.user_id === user.id && (
                                 <Link
                                     href={`/eventos/${event.id}/editar`}
@@ -58,7 +60,7 @@ export default function Show({ event }) {
                                     Editar partido
                                 </Link>
                             )}
-                            {/* Acceso al Dashboard privado. */}
+                            {/* Acceso directo al Dashboard */}
                             <Link
                                 href="/dashboard"
                                 className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-sm font-semibold transition"
@@ -69,50 +71,61 @@ export default function Show({ event }) {
                     )}
                 </div>
 
-                {/* Tarjeta principal de detalle del partido. */}
+                {/* Tarjeta con toda la información del partido */}
                 <article className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-                    {/* Imagen principal del evento. */}
+                    {/* Contenedor de imagen de cabecera */}
                     <div className="h-64 sm:h-80 bg-slate-800 relative overflow-hidden">
-                        {/* Si existe imagen, la renderizamos; si no, mostramos aviso visual. */}
+                        {/* Muestra event.image si existe, o un aviso si no hay imagen */}
                         {event.image ? (
                             <img
+                                // Usa la ruta guardada en event.image
                                 src={event.image}
+                                // Texto alternativo con el título del evento
                                 alt={event.title}
+                                // Cubre el contenedor manteniendo proporción
                                 className="w-full h-full object-cover"
+                                // Si falla la carga, intenta usar fallbackImage una vez
+                                onError={(e) => {
+                                    // Evita bucles si fallbackImage también fallara
+                                    e.currentTarget.onerror = null;
+                                    // Reemplaza por imagen de respaldo
+                                    e.currentTarget.src = fallbackImage;
+                                }}
                             />
                         ) : (
+                            // Mensaje cuando el evento no tiene imagen asignada
                             <div className="w-full h-full flex items-center justify-center text-slate-500 text-sm">
                                 Sin imagen disponible para este partido
                             </div>
                         )}
 
-                        {/* Badge con la categoría vinculada desde MySQL. */}
+                        {/* Etiqueta con el nombre de la categoría */}
                         <span className="absolute top-4 left-4 px-3 py-1 rounded-lg bg-slate-950/85 text-emerald-400 text-xs font-bold border border-slate-800">
-                            {event.category?.name ?? 'Sin categoría'}
+                            {event.category?.name ?? event.category ?? 'Sin categoría'}
                         </span>
                     </div>
 
-                    {/* Información detallada del encuentro. */}
+                    {/* Cuerpo con detalles del partido */}
                     <div className="p-6 sm:p-8 space-y-6">
-                        {/* Título y datos de fecha, hora y cancha. */}
+                        {/* Encabezado con fecha, título y cancha */}
                         <div>
-                            {/* Fecha y hora del partido. */}
+                            {/* Fecha y hora */}
                             <p className="text-sm font-semibold text-emerald-400">
                                 {event.date} {event.time ? `· ${event.time}` : ''}
                             </p>
-                            {/* Título principal del encuentro. */}
+                            {/* Título principal */}
                             <h1 className="text-2xl sm:text-3xl font-black text-white mt-1">
                                 {event.title}
                             </h1>
-                            {/* Ubicación o estadio. */}
+                            {/* Ubicación */}
                             <p className="text-slate-400 mt-2 text-sm sm:text-base">
                                 Cancha / Ubicación: <strong className="text-slate-200">{event.location}</strong>
                             </p>
                         </div>
 
-                        {/* Bloque destacado con el valor de entrada y organizador. */}
+                        {/* Cuadro con precio y organizador */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-950/60 border border-slate-800 rounded-xl p-4">
-                            {/* Precio de entrada formateado. */}
+                            {/* Precio de entrada */}
                             <div>
                                 <span className="block text-xs uppercase tracking-wider text-slate-400">
                                     Entrada
@@ -122,7 +135,7 @@ export default function Show({ event }) {
                                 </span>
                             </div>
 
-                            {/* Organizador o usuario que cargó el evento si viene en la relación user. */}
+                            {/* Usuario que publicó el partido */}
                             <div>
                                 <span className="block text-xs uppercase tracking-wider text-slate-400">
                                     Publicado por
@@ -133,7 +146,7 @@ export default function Show({ event }) {
                             </div>
                         </div>
 
-                        {/* Descripción completa del partido. */}
+                        {/* Descripción completa */}
                         <div>
                             <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 mb-2">
                                 Detalles del encuentro
