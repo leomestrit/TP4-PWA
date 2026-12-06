@@ -1,37 +1,57 @@
-<?php // Abre la etiqueta PHP del archivo de rutas web
+<?php
 
-use App\Http\Controllers\Auth\LoginController; // Importa LoginController
-use App\Http\Controllers\Auth\RegisterController; // Importa RegisterController
-use App\Http\Controllers\EventController; // Importa EventController para los eventos
-use Illuminate\Support\Facades\Route; // Importa Route para definir endpoints HTTP
-use Inertia\Inertia; // Importa Inertia para renderizar vistas directas si hace falta
+// Importamos la fachada Route para definir las URLs de la aplicación.
+use Illuminate\Support\Facades\Route;
+// Importamos el controlador de eventos públicos y CRUD.
+use App\Http\Controllers\EventController;
+// Importamos el controlador del panel de administración.
+use App\Http\Controllers\DashboardController;
+// Importamos los controladores manuales de autenticación de la Consigna 1.
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
 
-// --- Rutas públicas (accesibles sin iniciar sesión) ---
-Route::get('/', [EventController::class, 'index'])->name('home'); // Página principal con eventos
-Route::get('/events', [EventController::class, 'index'])->name('events.index'); // Listado de eventos
-Route::get('/eventos/{id}', [EventController::class, 'show'])->name('events.show'); // Detalle de un evento
+// ==================== RUTAS PÚBLICAS ====================
 
-// --- Rutas de autenticación solo para usuarios no logueados (guest) ---
-Route::middleware('guest')->group(function () { // Agrupa rutas accesibles solo como invitado
-    Route::get('/login', [LoginController::class, 'create'])->name('login'); // Muestra formulario de login
-    Route::post('/login', [LoginController::class, 'store'])->name('login.store'); // Procesa el login
+// Ruta raíz que carga el listado principal paginado de partidos.
+Route::get('/', [EventController::class, 'index'])->name('home');
+// Alias /events hacia el mismo listado principal para compatibilidad con el TP anterior.
+Route::get('/events', [EventController::class, 'index'])->name('events.index');
 
-    Route::get('/register', [RegisterController::class, 'create'])->name('register'); // Muestra formulario de registro
-    Route::post('/register', [RegisterController::class, 'store'])->name('register.store'); // Procesa el registro
+// Rutas de autenticación disponibles solo para visitantes no logueados (middleware 'guest').
+Route::middleware('guest')->group(function () {
+    // Muestra el formulario de inicio de sesión.
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    // Procesa el envío del formulario de inicio de sesión.
+    Route::post('/login', [LoginController::class, 'store']);
+    // Muestra el formulario de registro de usuario.
+    Route::get('/register', [RegisterController::class, 'create'])->name('register');
+    // Procesa el alta de un nuevo usuario.
+    Route::post('/register', [RegisterController::class, 'store']);
 });
 
-// --- Rutas privadas protegidas con middleware auth ---
-Route::middleware('auth')->group(function () { // Exige sesión activa para entrar a estas rutas
-    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout'); // Cierra la sesión
+// ==================== RUTAS PROTEGIDAS (REQUIEREN LOGIN) ====================
 
-    Route::get('/dashboard', function () { // Ruta privada del panel de control
-        return Inertia::render('Dashboard'); // Renderiza resources/js/Pages/Dashboard.jsx
-    })->name('dashboard');
+// Grupo de rutas protegidas por el middleware 'auth' de Laravel.
+Route::middleware('auth')->group(function () {
+    // Ruta para cerrar la sesión del usuario autenticado.
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
-    Route::get('/eventos/crear', [EventController::class, 'create'])->name('events.create'); // Formulario crear evento
-    Route::post('/eventos', [EventController::class, 'store'])->name('events.store'); // Guarda nuevo evento
-    Route::get('/eventos/{id}/editar', [EventController::class, 'edit'])->name('events.edit'); // Formulario editar evento
-    Route::put('/eventos/{id}', [EventController::class, 'update'])->name('events.update'); // Actualiza evento (PUT)
-    Route::patch('/eventos/{id}', [EventController::class, 'update']); // Actualiza evento (PATCH)
-    Route::delete('/eventos/{id}', [EventController::class, 'destroy'])->name('events.destroy'); // Elimina evento
+    // Ruta del panel privado de gestión de eventos.
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Muestra el formulario para crear un nuevo partido (va antes de /eventos/{event}).
+    Route::get('/eventos/crear', [EventController::class, 'create'])->name('events.create');
+    // Guarda el nuevo partido en la base de datos.
+    Route::post('/eventos', [EventController::class, 'store'])->name('events.store');
+    // Muestra el formulario de edición para un partido existente.
+    Route::get('/eventos/{event}/editar', [EventController::class, 'edit'])->name('events.edit');
+    // Actualiza el partido en la base de datos (usamos POST/PUT; en Inertia con archivos usaremos POST + _method: PUT).
+    Route::put('/eventos/{event}', [EventController::class, 'update'])->name('events.update');
+    // Elimina un partido existente.
+    Route::delete('/eventos/{event}', [EventController::class, 'destroy'])->name('events.destroy');
 });
+
+// ==================== RUTA PÚBLICA DE DETALLE ====================
+
+// Muestra el detalle de un partido individual (se coloca al final para no capturar '/eventos/crear').
+Route::get('/eventos/{event}', [EventController::class, 'show'])->name('events.show');
