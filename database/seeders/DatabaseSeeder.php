@@ -1,20 +1,17 @@
-<?php // Abre la etiqueta PHP del archivo `DatabaseSeeder`.
+<?php // Abre la etiqueta PHP del seeder principal.
 
-namespace Database\Seeders; // Define el namespace `Database\Seeders` donde viven los seeders de Laravel.
+namespace Database\Seeders; // Define el namespace de los seeders.
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents; // Importa el trait para deshabilitar eventos de modelos durante el seeding.
-use Illuminate\Database\Seeder; // Importa la clase base `Seeder` de Laravel.
+use Illuminate\Database\Seeder; // Importa la clase base Seeder.
 
-class DatabaseSeeder extends Seeder // Declara la clase principal `DatabaseSeeder` ejecutada por `php artisan db:seed` o `--seed`.
+class DatabaseSeeder extends Seeder // Declara la clase principal DatabaseSeeder.
 {
-    use WithoutModelEvents; // Evita disparar observers o eventos de Eloquent mientras se cargan los datos iniciales.
-
-    public function run(): void // Define el método principal que orquesta todos los seeders del proyecto.
+    public function run(): void // Ejecuta todos los seeders en el orden requerido por las dependencias.
     {
-        $this->call([ // Ejecuta los seeders en el orden estricto de sus dependencias relacionales.
-            RolePermissionSeeder::class, // 1°: Crea roles, permisos y los usuarios base (Administrador y Organizador).
-            CategorySeeder::class, // 2°: Crea las categorías de torneos (`LIFUNE A`, `LIFUNE B`, etc.).
-            EventSeeder::class, // 3°: Crea los partidos vinculando `user_id` y `category_id` ya existentes[cite: 1].
-        ]); // Cierra la llamada `$this->call()`.
-    } // Cierra el método `run()`.
-} // Cierra la clase `DatabaseSeeder`.
+        $this->call([ // Llama secuencialmente a los seeders del proyecto.
+            RolePermissionSeeder::class, // 1. Crea roles, permisos y usuarios (Administrador y Organizador).
+            CategorySeeder::class, // 2. Carga las categorías de torneos/partidos.
+            EventSeeder::class, // 3. Crea los eventos vinculándolos con usuarios y categorías existentes.
+        ]); // Cierra el arreglo de seeders.
+    } // Cierra el método run().
+} // Cierra DatabaseSeeder.
