@@ -12,11 +12,13 @@ class EventSeeder extends Seeder // Declara la clase `EventSeeder`.
     public function run(): void // Ejecuta la carga y vinculación de los 8 partidos.
     {
         $categoriesByName = Category::pluck('id', 'name'); // Crea el mapa ['Nombre' => id] desde `categories`.
-        $userId = User::value('id'); // Obtiene el `id` del primer usuario disponible en `users`.
 
-        $events = [ // Arreglo con los partidos y sus relaciones.
+        $adminId = User::where('email', 'admin@ascensoneuquino.local')->value('id') ?? User::value('id'); // Obtiene el ID del Administrador (o el primer usuario como respaldo).
+        $organizerId = User::where('email', 'organizador@ascensoneuquino.local')->value('id') ?? $adminId; // Obtiene el ID del Organizador demo (o cae en el Admin si no existe).
+
+        $events = [ // Arreglo con los 8 partidos repartidos entre Administrador y Organizador.
             [
-                'user_id' => $userId, // Vincula el partido al usuario existente.
+                'user_id' => $adminId, // Vincula el partido al Administrador para probar permisos globales.
                 'category_id' => $categoriesByName['LIFUNE A'] ?? null, // Asigna el ID de `LIFUNE A`.
                 'title' => 'Maronese vs. Independiente de Neuquén', // Título del partido.
                 'description' => "Fecha clave por el torneo local de LIFUNE. ¡Vení a alentar al 'Dino'! Zona de vestuarios y transmisión comunitaria.", // Descripción del partido.
@@ -28,7 +30,7 @@ class EventSeeder extends Seeder // Declara la clase `EventSeeder`.
                 'price_note' => 'Bono contribución opcional', // Nota de precio.
             ], // Fin partido 1.
             [
-                'user_id' => $userId, // Vincula al usuario existente.
+                'user_id' => $organizerId, // Vincula el partido al Organizador para probar edición/eliminación propia.
                 'category_id' => $categoriesByName['Torneo Regional Federal'] ?? null, // Asigna el ID de `Torneo Regional Federal`.
                 'title' => 'Alianza de Cutral Co vs. Petrolero Argentino', // Título del partido.
                 'description' => 'El gran clásico de Comarca Petrolera. Partido imperdible de la categoría de ascenso con participación de hinchadas populares.', // Descripción.
@@ -40,7 +42,7 @@ class EventSeeder extends Seeder // Declara la clase `EventSeeder`.
                 'price_note' => null, // Sin nota adicional.
             ], // Fin partido 2.
             [
-                'user_id' => $userId, // Vincula al usuario existente.
+                'user_id' => $adminId, // Vincula al Administrador.
                 'category_id' => $categoriesByName['Torneo Federal A'] ?? null, // Asigna el ID de `Torneo Federal A`.
                 'title' => 'Cipolletti vs. Deportivo Rincón', // Título del partido.
                 'description' => 'Encuentro vibrante por el ascenso. Cobertura especial con fotos y videos subidos por los hinchas desde la tribuna.', // Descripción.
@@ -52,7 +54,7 @@ class EventSeeder extends Seeder // Declara la clase `EventSeeder`.
                 'price_note' => null, // Sin nota adicional.
             ], // Fin partido 3.
             [
-                'user_id' => $userId, // Vincula al usuario existente.
+                'user_id' => $organizerId, // Vincula al Organizador.
                 'category_id' => $categoriesByName['LIFUNE B'] ?? null, // Asigna el ID de `LIFUNE B`.
                 'title' => 'Centenario vs. Patagonia FC', // Título del partido.
                 'description' => 'Fecha de inferiores y reserva. El semillero del fútbol neuquino se encuentra en la Colonia.', // Descripción.
@@ -64,7 +66,7 @@ class EventSeeder extends Seeder // Declara la clase `EventSeeder`.
                 'price_note' => 'Entrada libre', // Nota de precio.
             ], // Fin partido 4.
             [
-                'user_id' => $userId, // Vincula al usuario existente.
+                'user_id' => $adminId, // Vincula al Administrador.
                 'category_id' => $categoriesByName['LIFUNE A'] ?? null, // Asigna el ID de `LIFUNE A`.
                 'title' => 'Don Bosco vs. San Patricio del Chañar', // Título del partido.
                 'description' => 'Duelo de necesitados en la tabla de posiciones de la Liga de Fútbol del Neuquén.', // Descripción.
@@ -76,7 +78,7 @@ class EventSeeder extends Seeder // Declara la clase `EventSeeder`.
                 'price_note' => null, // Sin nota adicional.
             ], // Fin partido 5.
             [
-                'user_id' => $userId, // Vincula al usuario existente.
+                'user_id' => $organizerId, // Vincula al Organizador.
                 'category_id' => $categoriesByName['LIFUNE A'] ?? null, // Asigna el ID de `LIFUNE A`.
                 'title' => 'Pacífico vs. Bicicross de Senillosa', // Título del partido.
                 'description' => 'Fecha apasionante del torneo oficial. Vení a disfrutar del fútbol de barrio con cantito y tribuna.', // Descripción.
@@ -88,7 +90,7 @@ class EventSeeder extends Seeder // Declara la clase `EventSeeder`.
                 'price_note' => null, // Sin nota adicional.
             ], // Fin partido 6.
             [
-                'user_id' => $userId, // Vincula al usuario existente.
+                'user_id' => $adminId, // Vincula al Administrador.
                 'category_id' => $categoriesByName['Torneo Federal A'] ?? null, // Asigna el ID de `Torneo Federal A`.
                 'title' => 'Deportivo Rincón vs. Sol de Mayo', // Título del partido.
                 'description' => 'El León del Norte busca consolidarse en los puestos de arriba del ascenso federal.', // Descripción.
@@ -100,7 +102,7 @@ class EventSeeder extends Seeder // Declara la clase `EventSeeder`.
                 'price_note' => null, // Sin nota adicional.
             ], // Fin partido 7.
             [
-                'user_id' => $userId, // Vincula al usuario existente.
+                'user_id' => $adminId, // Vincula al Administrador.
                 'category_id' => $categoriesByName['LIFUNE B'] ?? null, // Asigna el ID de `LIFUNE B`.
                 'title' => 'Patagonia vs. Independiente (Neuquén)', // Título del partido.
                 'description' => 'Encuentro de juveniles y primera local con puestos de comida y feria partidaria.', // Descripción.

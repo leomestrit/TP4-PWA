@@ -1,127 +1,151 @@
-<?php
+<?php // Abre la etiqueta PHP del controlador.
 
-// Define el espacio de nombres donde residen los controladores HTTP de Laravel
-namespace App\Http\Controllers;
+namespace App\Http\Controllers; // Define el namespace de los controladores HTTP de Laravel[cite: 2].
 
-// Importa el modelo Event para interactuar con la tabla de eventos/partidos
-use App\Models\Event;
-// Importa Request para acceder a los datos y archivos enviados por el usuario
-use Illuminate\Http\Request;
-// Importa la fachada Storage para guardar y borrar archivos en el disco configurado
-use Illuminate\Support\Facades\Storage;
+use App\Models\Category; // Importa el modelo Category para listar categorías en filtros y formularios[cite: 2].
+use App\Models\Event; // Importa el modelo Event para consultar y manipular eventos en la base de datos[cite: 2].
+use Illuminate\Http\Request; // Importa Request para acceder a filtros, archivos y usuario autenticado[cite: 2].
+use Illuminate\Support\Facades\Gate; // Importa Gate para evaluar las reglas de EventPolicy en el servidor.
+use Illuminate\Support\Facades\Storage; // Importa Storage para gestionar y borrar archivos en el disco público[cite: 2].
+use Inertia\Inertia; // Importa Inertia para renderizar componentes React pasando props desde Laravel[cite: 2].
 
-// Declara la clase EventController extendiendo el controlador base
-class EventController extends Controller
+class EventController extends Controller // Declara la clase EventController extendiendo Controller[cite: 2].
 {
-    // Método encargado de validar y guardar un nuevo evento con su imagen
-    public function store(Request $request)
+    public function index(Request $request) // Muestra el listado público paginado de eventos con filtros[cite: 2].
     {
-        // Valida los campos recibidos, exigiendo imagen jpg, jpeg, png o webp de hasta 2 MB (2048 KB)
-        $validated = $request->validate([
-            // Exige un título obligatorio de tipo texto con longitud entre 3 y 150 caracteres
-            'title' => ['required', 'string', 'min:3', 'max:150'],
-            // Exige una descripción obligatoria de tipo texto con longitud entre 10 y 2000 caracteres
-            'description' => ['required', 'string', 'min:10', 'max:2000'],
-            // Exige category_id entero obligatorio que exista en la columna id de categories
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
-            // Exige una fecha válida obligatoria
-            'date' => ['required', 'date'],
-            // Permite hora opcional en texto de hasta 50 caracteres
-            'time' => ['nullable', 'string', 'max:50'],
-            // Exige ubicación obligatoria de tipo texto entre 3 y 150 caracteres
-            'location' => ['required', 'string', 'min:3', 'max:150'],
-            // Exige precio numérico obligatorio mayor o igual a 0
-            'price' => ['required', 'numeric', 'min:0', 'max:999999.99'],
-            // Permite nota de precio opcional de hasta 100 caracteres
-            'price_note' => ['nullable', 'string', 'max:100'],
-            // Exige archivo de imagen válido en formatos jpg, jpeg, png o webp de máximo 2048 KB
-            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ]);
+        $query = Event::with(['category', 'user']) // Inicia la consulta cargando relaciones category y user[cite: 2].
+            ->orderBy('date', 'asc'); // Ordena los eventos por fecha de forma ascendente[cite: 2].
 
-        // Verifica si la petición contiene un archivo subido en el campo 'image'
-        if ($request->hasFile('image')) {
-            // Guarda el archivo en storage/app/public/events y devuelve la ruta relativa (ej. events/abc.webp)
-            $path = $request->file('image')->store('events', 'public');
-            // Construye la ruta accesible desde el navegador anteponiendo '/storage/'
-            $validated['image'] = '/storage/' . $path;
-        }
+        if ($request->filled('search')) { // Verifica si se envió un término de búsqueda en la query string[cite: 2].
+            $search = $request->input('search'); // Obtiene el texto buscado por el usuario[cite: 2].
+            $query->where(function ($q) use ($search) { // Agrupa condiciones OR para buscar en título o ubicación[cite: 2].
+                $q->where('title', 'like', "%{$search}%") // Filtra coincidencias parciales en el título[cite: 2].
+                    ->orWhere('location', 'like', "%{$search}%"); // O coincidencias parciales en la ubicación[cite: 2].
+            }); // Cierra el grupo de condiciones de búsqueda[cite: 2].
+        } // Cierra la verificación del parámetro search[cite: 2].
 
-        // Asigna el ID del usuario autenticado como autor del evento
-        $validated['user_id'] = $request->user()->id;
+        if ($request->filled('category') && $request->input('category') !== 'Todos') { // Filtra si hay categoría activa distinta de 'Todos'[cite: 2].
+            $categoryFilter = $request->input('category'); // Captura el ID o nombre de la categoría seleccionada[cite: 2].
+            $query->where(function ($q) use ($categoryFilter) { // Agrupa la condición por clave foránea o nombre de relación[cite: 2].
+                if (is_numeric($categoryFilter)) { // Si el filtro es numérico, compara contra category_id[cite: 2].
+                    $q->where('category_id', $categoryFilter); // Filtra eventos por el ID de categoría[cite: 2].
+                } else { // Si es un nombre de categoría en texto...[cite: 2]
+                    $q->whereHas('category', function ($catQuery) use ($categoryFilter) { // Busca en la tabla categories relacionada[cite: 2].
+                        $catQuery->where('name', $categoryFilter); // Coincide por el nombre de la categoría[cite: 2].
+                    }); // Cierra whereHas[cite: 2].
+                } // Cierra el condicional numérico/texto[cite: 2].
+            }); // Cierra el grupo de filtro por categoría[cite: 2].
+        } // Cierra la verificación del filtro category[cite: 2].
 
-        // Inserta el nuevo registro en la base de datos usando los datos validados
-        Event::create($validated);
+        $events = $query->paginate(6)->withQueryString(); // Pagina de a 6 eventos y conserva search/category en los enlaces[cite: 2].
 
-        // Redirige al dashboard con un mensaje flash de confirmación
-        return redirect()->route('dashboard')->with('success', 'Partido publicado correctamente.');
-    }
+        return Inertia::render('Events/Index', [ // Renderiza resources/js/Pages/Events/Index.jsx[cite: 2].
+            'events' => $events, // Envía el paginador de eventos[cite: 2].
+            'categories' => Category::orderBy('name')->get(), // Envía las categorías ordenadas alfabéticamente[cite: 2].
+            'filters' => $request->only(['search', 'category']), // Devuelve los filtros activos para sincronizar la UI[cite: 2].
+        ]); // Cierra Inertia::render de index[cite: 2].
+    } // Cierra index().
 
-    // Método encargado de actualizar un evento y reemplazar su imagen si se sube una nueva
-    public function update(Request $request, Event $event)
+    public function show(Event $event) // Muestra el detalle de un evento específico mediante Route Model Binding[cite: 2].
     {
-        // Valida los datos de edición permitiendo que 'image' sea opcional (nullable)
-        $validated = $request->validate([
-            // Exige título obligatorio entre 3 y 150 caracteres
-            'title' => ['required', 'string', 'min:3', 'max:150'],
-            // Exige descripción obligatoria entre 10 y 2000 caracteres
-            'description' => ['required', 'string', 'min:10', 'max:2000'],
-            // Exige category_id válido existente en categories
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
-            // Exige fecha válida obligatoria
-            'date' => ['required', 'date'],
-            // Permite hora opcional
-            'time' => ['nullable', 'string', 'max:50'],
-            // Exige ubicación obligatoria
-            'location' => ['required', 'string', 'min:3', 'max:150'],
-            // Exige precio numérico mayor o igual a 0
-            'price' => ['required', 'numeric', 'min:0', 'max:999999.99'],
-            // Permite nota de precio opcional
-            'price_note' => ['nullable', 'string', 'max:100'],
-            // Permite omitir la imagen al editar; si se envía, valida tipo, formato y peso máximo
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ]);
+        $event->load(['category', 'user']); // Carga las relaciones category y user sobre el evento resuelto[cite: 2].
 
-        // Comprueba si el usuario adjuntó un archivo nuevo en el campo 'image'
-        if ($request->hasFile('image')) {
-            // Revisa si ya existía una imagen local guardada en '/storage/'
-            if ($event->image && str_starts_with($event->image, '/storage/')) {
-                // Quita el prefijo '/storage/' para obtener la ruta relativa dentro del disco 'public'
-                $oldPath = str_replace('/storage/', '', $event->image);
-                // Elimina el archivo anterior del disco 'public' para no acumular archivos sin uso
-                Storage::disk('public')->delete($oldPath);
-            }
+        return Inertia::render('Events/Show', [ // Renderiza resources/js/Pages/Events/Show.jsx[cite: 2].
+            'event' => $event, // Pasa el evento con sus relaciones cargadas[cite: 2].
+        ]); // Cierra Inertia::render de show[cite: 2].
+    } // Cierra show().
 
-            // Guarda el nuevo archivo dentro de storage/app/public/events
-            $path = $request->file('image')->store('events', 'public');
-            // Actualiza el campo 'image' con la nueva URL pública
-            $validated['image'] = '/storage/' . $path;
-        } else {
-            // Elimina 'image' de $validated si no se subió archivo nuevo para conservar la imagen actual
-            unset($validated['image']);
-        }
-
-        // Actualiza el registro existente en la base de datos
-        $event->update($validated);
-
-        // Redirige al dashboard con mensaje de éxito
-        return redirect()->route('dashboard')->with('success', 'Partido actualizado correctamente.');
-    }
-
-    // Método encargado de eliminar un evento y borrar su imagen física si estaba almacenada en local
-    public function destroy(Request $request, Event $event)
+    public function create() // Muestra el formulario para crear un nuevo evento[cite: 2].
     {
-        // Verifica si el evento tiene una imagen almacenada localmente bajo '/storage/'
-        if ($event->image && str_starts_with($event->image, '/storage/')) {
-            // Convierte la ruta pública '/storage/events/...' en la ruta relativa 'events/...'
-            $oldPath = str_replace('/storage/', '', $event->image);
-            // Borra el archivo físico del disco 'public'
-            Storage::disk('public')->delete($oldPath);
-        }
+        Gate::authorize('create', Event::class); // Valida en EventPolicy@create que el usuario pueda crear eventos.
 
-        // Elimina el registro del evento de la base de datos
-        $event->delete();
+        return Inertia::render('Events/Create', [ // Renderiza resources/js/Pages/Events/Create.jsx[cite: 2].
+            'categories' => Category::orderBy('name')->get(), // Envía todas las categorías para el selector del formulario[cite: 2].
+        ]); // Cierra Inertia::render de create[cite: 2].
+    } // Cierra create().
 
-        // Redirige al dashboard con mensaje de confirmación
-        return redirect()->route('dashboard')->with('success', 'Partido eliminado correctamente.');
-    }
-}
+    public function store(Request $request) // Valida y guarda un nuevo evento en la base de datos.
+    {
+        Gate::authorize('create', Event::class); // Bloquea peticiones POST directas si el usuario no tiene permiso de creación.
+
+        $validated = $request->validate([ // Valida todos los campos obligatorios y opcionales del evento.
+            'title' => ['required', 'string', 'min:3', 'max:150'], // Título obligatorio de 3 a 150 caracteres.
+            'description' => ['required', 'string', 'min:10', 'max:2000'], // Descripción obligatoria de 10 a 2000 caracteres.
+            'category_id' => ['required', 'integer', 'exists:categories,id'], // Categoría obligatoria existente en categories.
+            'date' => ['required', 'date'], // Fecha válida obligatoria.
+            'time' => ['nullable', 'string', 'max:50'], // Hora opcional hasta 50 caracteres.
+            'location' => ['required', 'string', 'min:3', 'max:150'], // Ubicación obligatoria de 3 a 150 caracteres.
+            'price' => ['required', 'numeric', 'min:0', 'max:999999.99'], // Precio numérico obligatorio mayor o igual a 0.
+            'price_note' => ['nullable', 'string', 'max:100'], // Nota de precio opcional hasta 100 caracteres.
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'], // Imagen obligatoria jpg/jpeg/png/webp hasta 2 MB.
+        ]); // Cierra $request->validate() de store.
+
+        if ($request->hasFile('image')) { // Verifica si llegó un archivo en el campo image.
+            $path = $request->file('image')->store('events', 'public'); // Guarda el archivo en storage/app/public/events.
+            $validated['image'] = '/storage/' . $path; // Guarda la ruta pública accesible desde el navegador.
+        } // Cierra la subida de imagen.
+
+        $validated['user_id'] = $request->user()->id; // Asocia el evento al ID del usuario autenticado que lo crea.
+
+        Event::create($validated); // Inserta el nuevo evento en la tabla events.
+
+        return redirect()->route('dashboard')->with('success', 'Partido publicado correctamente.'); // Redirige al dashboard con mensaje flash.
+    } // Cierra store().
+
+    public function edit(Event $event) // Muestra el formulario de edición para un evento existente[cite: 2].
+    {
+        Gate::authorize('update', $event); // Verifica en EventPolicy@update si el usuario es Admin o dueño del evento; si no, lanza 403.
+
+        return Inertia::render('Events/Edit', [ // Renderiza resources/js/Pages/Events/Edit.jsx[cite: 2].
+            'event' => $event, // Pasa los datos actuales del evento a editar[cite: 2].
+            'categories' => Category::orderBy('name')->get(), // Pasa las categorías disponibles para el selector[cite: 2].
+        ]); // Cierra Inertia::render de edit[cite: 2].
+    } // Cierra edit().
+
+    public function update(Request $request, Event $event) // Valida y actualiza un evento existente.
+    {
+        Gate::authorize('update', $event); // Garantiza en el servidor que solo un usuario autorizado pueda modificar el evento.
+
+        $validated = $request->validate([ // Valida los campos editados permitiendo imagen opcional.
+            'title' => ['required', 'string', 'min:3', 'max:150'], // Título obligatorio de 3 a 150 caracteres.
+            'description' => ['required', 'string', 'min:10', 'max:2000'], // Descripción obligatoria de 10 a 2000 caracteres.
+            'category_id' => ['required', 'integer', 'exists:categories,id'], // Categoría válida existente en categories.
+            'date' => ['required', 'date'], // Fecha válida obligatoria.
+            'time' => ['nullable', 'string', 'max:50'], // Hora opcional hasta 50 caracteres.
+            'location' => ['required', 'string', 'min:3', 'max:150'], // Ubicación obligatoria de 3 a 150 caracteres.
+            'price' => ['required', 'numeric', 'min:0', 'max:999999.99'], // Precio numérico obligatorio mayor o igual a 0.
+            'price_note' => ['nullable', 'string', 'max:100'], // Nota de precio opcional hasta 100 caracteres.
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'], // Imagen opcional en edición, máx 2 MB.
+        ]); // Cierra $request->validate() de update.
+
+        if ($request->hasFile('image')) { // Verifica si se subió una imagen nueva para reemplazar la anterior.
+            if ($event->image && str_starts_with($event->image, '/storage/')) { // Comprueba si había imagen previa en /storage/.
+                $oldPath = str_replace('/storage/', '', $event->image); // Obtiene la ruta relativa dentro del disco public.
+                Storage::disk('public')->delete($oldPath); // Elimina el archivo anterior para no dejar archivos huérfanos.
+            } // Cierra borrado de imagen anterior.
+
+            $path = $request->file('image')->store('events', 'public'); // Guarda la nueva imagen en storage/app/public/events.
+            $validated['image'] = '/storage/' . $path; // Actualiza la ruta pública en los datos validados.
+        } else { // Si no se envió imagen nueva...
+            unset($validated['image']); // Quita 'image' de $validated para conservar la imagen actual del evento.
+        } // Cierra condicional de imagen nueva.
+
+        $event->update($validated); // Actualiza el registro en la base de datos.
+
+        return redirect()->route('dashboard')->with('success', 'Partido actualizado correctamente.'); // Redirige al dashboard con mensaje flash.
+    } // Cierra update().
+
+    public function destroy(Request $request, Event $event) // Elimina un evento y su imagen local si existe.
+    {
+        Gate::authorize('delete', $event); // Verifica en EventPolicy@delete si el usuario puede eliminar este evento.
+
+        if ($event->image && str_starts_with($event->image, '/storage/')) { // Revisa si el evento usa una imagen en /storage/.
+            $oldPath = str_replace('/storage/', '', $event->image); // Convierte '/storage/...' en la ruta relativa del disco public.
+            Storage::disk('public')->delete($oldPath); // Borra el archivo físico del disco public.
+        } // Cierra borrado físico de la imagen.
+
+        $event->delete(); // Elimina el registro del evento de la base de datos.
+
+        return redirect()->route('dashboard')->with('success', 'Partido eliminado correctamente.'); // Redirige al dashboard con mensaje flash.
+    } // Cierra destroy().
+} // Cierra la clase EventController.
